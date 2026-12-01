@@ -82,3 +82,11 @@ services:
   frontend:
     labels:
       traefik.http.routers.erpnext-erp-adomio-com-https.middlewares: maintenance-errors@docker
+    # frappe_docker's nginx template ignores the upstream X-Forwarded-Proto
+    # unless this is on (default off since the 16.61 images). Off, Traefik's
+    # "https" is dropped and Frappe builds http:// URLs -- Pocket ID then rejects
+    # the Adomio Login redirect_uri ("not registered for this client"). Safe
+    # here: frontend has no published port, only Traefik reaches it, and Traefik
+    # sets the header itself. Same setting on the B2C stack since 2026-12-01.
+    environment:
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
