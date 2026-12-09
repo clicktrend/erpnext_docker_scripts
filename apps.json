@@ -21,7 +21,7 @@
   },
   {
     "url": "git@gitlab.com:clicktrend/adomio_erpnext_app.git",
-    "branch": "v0.1.9.0"
+    "branch": "v0.1.10.0"
   },
   {
     "url": "https://github.com/alyf-de/erpnext_germany.git",
@@ -46,10 +46,6 @@
   {
     "url": "https://github.com/clicktrend/frappe_timeclock.git",
     "branch": "v0.2.0"
-  },
-  {
-    "url": "https://github.com/alyf-de/ask_alyf.git",
-    "branch": "v16.5.0"
   },
   {
     "url": "https://github.com/The-Commit-Company/raven.git",
