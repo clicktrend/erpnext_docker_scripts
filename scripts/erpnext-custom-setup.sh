@@ -101,12 +101,14 @@ export PULL_POLICY='never'
 # Step 4: Generate Docker Compose configuration
 # compose/compose.prod-extras.yaml: wkhtmltopdf host-gateway alias + maintenance
 # errors-middleware wiring (see comments in that file)
+# compose/compose.flow.yaml: Frappe Flow server as its own supervised service
 docker compose --project-name erpnext --env-file .env --env-file $ERPNEXT_TARGET_ENV_FILE \
   -f $FRAPPE_DOCKER_DIR/compose.yaml \
   -f $FRAPPE_DOCKER_DIR/overrides/compose.redis.yaml \
   -f $FRAPPE_DOCKER_DIR/overrides/compose.multi-bench.yaml \
   -f $FRAPPE_DOCKER_DIR/overrides/compose.multi-bench-ssl.yaml \
   -f compose/compose.prod-extras.yaml \
+  -f compose/compose.flow.yaml \
   -f compose/compose.mariadb-client.yaml config > $ERPNEXT_CUSTOM_TARGET_YAML_FILE
 
 # Step 5: Unset environment variables

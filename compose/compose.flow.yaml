@@ -1,0 +1,67 @@
+# Frappe Flow server (the AI assistant's daemon) as its own service, under Frappe's supervisor mode.
+# Added as extra -f in the `docker compose config` step of erpnext-custom-setup.sh.
+#
+# Why: Flow keeps its socket in frappe-bench/flow-server/, inside the container and outside the `sites`
+# volume. Started by hand or by `migrate`, the daemon dies with whatever container it ran in, and every
+# container swap (release, restart) left Flow answering 503 until someone ran `bench flow-server start`
+# (seen on B2B 09.12.2026, release 0.1.10.0). Decision: adomio-vault vorhaben/ki-assistent-flow.md
+# (Kadir 09.12.: "Autostart bauen"). Tested on the isolated flow-stack 10.12.: survives a full
+# down/up, a new session's tool call reaches the web container through the callback.
+#
+# - `flow` runs `bench flow-server serve` in the foreground; FLOW_SERVER_MANAGER=supervisor makes it
+#   write flow_server_manager=supervisor into common_site_config.json, after which `migrate` and
+#   `bench flow-server start` leave the daemon alone (Frappe's own rule: the process manager owns it).
+# - The socket lives on the named volume `flow-runtime`, mounted wherever Frappe code talks to the
+#   daemon: backend (chat requests), workers and scheduler (background tools, session sync).
+# - `flow-runtime-init` chowns that volume once: a fresh named volume on a path the image does not
+#   have comes up owned by root, and the bench user then cannot write the pid file (seen in the test;
+#   the prod image has no flow-server/ directory).
+# - The daemon calls back into Frappe over HTTP. From its own container 127.0.0.1:8000 is nobody, so
+#   common_site_config.json needs flow_server_url = http://backend:8000 BEFORE `flow` first starts
+#   (it builds its allowed callback host from it at start). Set once per stack:
+#     scripts/erpnext-backend.sh bench set-config -g flow_server_url http://backend:8000
+#   Sessions started before the switch keep the old callback 127.0.0.1:8000 and cannot report back.
+services:
+  flow-runtime-init:
+    image: ${CUSTOM_IMAGE}:${CUSTOM_TAG}
+    pull_policy: ${PULL_POLICY}
+    platform: linux/amd64
+    user: root
+    command: ["chown", "frappe:frappe", "/flow-server"]
+    restart: "no"
+    network_mode: none
+    volumes:
+      - flow-runtime:/flow-server
+  flow:
+    image: ${CUSTOM_IMAGE}:${CUSTOM_TAG}
+    pull_policy: ${PULL_POLICY}
+    platform: linux/amd64
+    command: ["bench", "flow-server", "serve"]
+    environment:
+      FLOW_SERVER_MANAGER: supervisor
+    restart: unless-stopped
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+      flow-runtime-init:
+        condition: service_completed_successfully
+    networks:
+      - bench-network
+      - mariadb-network
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - flow-runtime:/home/frappe/frappe-bench/flow-server
+  backend:
+    volumes:
+      - flow-runtime:/home/frappe/frappe-bench/flow-server
+  queue-short:
+    volumes:
+      - flow-runtime:/home/frappe/frappe-bench/flow-server
+  queue-long:
+    volumes:
+      - flow-runtime:/home/frappe/frappe-bench/flow-server
+  scheduler:
+    volumes:
+      - flow-runtime:/home/frappe/frappe-bench/flow-server
+volumes:
+  flow-runtime:
