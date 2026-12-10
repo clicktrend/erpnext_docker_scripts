@@ -16,6 +16,11 @@
 # - `flow-runtime-init` chowns that volume once: a fresh named volume on a path the image does not
 #   have comes up owned by root, and the bench user then cannot write the pid file (seen in the test;
 #   the prod image has no flow-server/ directory).
+#   Owner only, no group: in the prod image the user frappe has no group of that name
+#   (`chown: invalid group 'frappe:frappe'`, B2C 10.12.), the test image had one.
+# - After `up -d` has recreated the backend, restart the frontend: its nginx keeps the old backend IP
+#   and answers 502 until then (B2C 10.12., about two minutes of 502 before the restart). A release
+#   (down/up of everything) does not hit this, a partial `up -d` does.
 # - The daemon calls back into Frappe over HTTP. From its own container 127.0.0.1:8000 is nobody, so
 #   common_site_config.json needs flow_server_url = http://backend:8000 BEFORE `flow` first starts
 #   (it builds its allowed callback host from it at start). Set once per stack:
@@ -33,7 +38,7 @@ services:
     pull_policy: ${PULL_POLICY}
     platform: linux/amd64
     user: root
-    command: ["chown", "frappe:frappe", "/flow-server"]
+    command: ["chown", "frappe", "/flow-server"]  # owner only: the prod image has no group "frappe"
     restart: "no"
     network_mode: none
     volumes:
