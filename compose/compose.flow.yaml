@@ -21,6 +21,12 @@
 #   (it builds its allowed callback host from it at start). Set once per stack:
 #     scripts/erpnext-backend.sh bench set-config -g flow_server_url http://backend:8000
 #   Sessions started before the switch keep the old callback 127.0.0.1:8000 and cannot report back.
+# - Way back: drop this -f from erpnext-custom-setup.sh, --config-only, `up -d --remove-orphans`, set
+#   flow_server_manager to local in common_site_config.json (else nobody starts the daemon any more),
+#   then `bench flow-server start` in the backend.
+# - The B2C stack (/opt/b2c_docker_scripts, not a git checkout) uses this same file unchanged: its
+#   compose.prod-extras.yaml maps the network keys to the B2C networks. Lab notes: dev repo
+#   deploy/erpnext-b2c/README.md, section "Flow-Dienst als eigener Container".
 services:
   flow-runtime-init:
     image: ${CUSTOM_IMAGE}:${CUSTOM_TAG}
