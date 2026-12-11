@@ -47,7 +47,15 @@ services:
     image: ${CUSTOM_IMAGE}:${CUSTOM_TAG}
     pull_policy: ${PULL_POLICY}
     platform: linux/amd64
-    command: ["bench", "flow-server", "serve"]
+    # Clear the pid file and socket before serving: serve() writes its own pid (always 1 in this
+    # container) into daemon.pid and then execs the daemon, so the file survives every stop. On the
+    # next start _stop() checks that pid with `ps`, which the image does not have (no procps):
+    # FileNotFoundError, crash loop, Flow down (B2B 11.12.2026 after release 0.1.11.0, 500+
+    # restarts). This container is the only daemon on its volume, so a leftover is always stale.
+    command:
+      - sh
+      - -c
+      - rm -f /home/frappe/frappe-bench/flow-server/daemon.pid /home/frappe/frappe-bench/flow-server/flow.sock && exec bench flow-server serve
     environment:
       FLOW_SERVER_MANAGER: supervisor
     restart: unless-stopped
