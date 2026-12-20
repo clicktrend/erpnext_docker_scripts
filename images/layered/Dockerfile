@@ -5,9 +5,9 @@ FROM base:latest
 USER root
 
 # Installiere zusätzliche Abhängigkeiten für deine App
+# ghostscript: PDF/A-3-Konvertierung für ZUGFeRD/Factur-X (eu_einvoice)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    # Beispiel: Weitere Systempakete
-    libxml2-dev libxslt-dev \
+    libxml2-dev libxslt-dev ghostscript \
     && rm -rf /var/lib/apt/lists/*
 
 # Wechsel zurück zum Benutzer "frappe"
