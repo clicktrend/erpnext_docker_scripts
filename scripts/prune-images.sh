@@ -38,7 +38,11 @@ DRY_RUN=0
 # Repositories this script is allowed to touch. Anything else on the host
 # (traefik, mariadb, unrelated leftovers) is deliberately out of scope -- an
 # automatic cleanup should only ever delete what its own pipeline created.
-MANAGED_REPOS=("$ERPNEXT_CUSTOM_IMAGE" "base")
+# The stage images of the B2B chain are its own too. Never erpnext-stufe/kern*: B2C builds on the same
+# core, its release.sh cleans that one up.
+STAGE_REPOS=("erpnext-stufe/b2b-fremd" "erpnext-stufe/b2b-fremd-build")
+MANAGED_REPOS=("$ERPNEXT_CUSTOM_IMAGE" "base" "${STAGE_REPOS[@]}")
+KEEP_STAGES=2   # the newest is the parent of the next build, one older as way back
 
 say() { echo "  $*"; }
 disk_used() { df -P / | awk 'NR==2 {print $3}'; }
@@ -75,17 +79,18 @@ for repo in "${MANAGED_REPOS[@]}"; do
   )
   [ "${#TAGGED[@]}" -eq 0 ] && continue
 
-  local_kept=0
+  local_kept=0; keep=$KEEP_RELEASES
+  [[ $repo != erpnext-stufe/* ]] || keep=$KEEP_STAGES
   for img in "${TAGGED[@]}"; do
     if is_protected "$img"; then
       continue
-    elif [ "$local_kept" -lt "$KEEP_RELEASES" ]; then
+    elif [ "$local_kept" -lt "$keep" ]; then
       local_kept=$((local_kept + 1))
     else
       DELETE+=("$img")
     fi
   done
-  say "$repo: ${#TAGGED[@]} Tags, behalte die $KEEP_RELEASES neuesten (+ laufende)"
+  say "$repo: ${#TAGGED[@]} Tags, behalte die $keep neuesten (+ laufende)"
 done
 
 # --- remove -----------------------------------------------------------------
